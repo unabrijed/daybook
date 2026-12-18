@@ -1,0 +1,75 @@
+import base64, hashlib, json, secrets, unittest
+from decimal import Decimal
+from unittest.mock import patch
+from test_starling_site import visit,site
+from starling_gateway import TrueLayer
+from plaid_demo import PlaidDemo
+from urllib.parse import urlsplit,parse_qs
+
+class Providers(unittest.TestCase):
+    def test_disabled(self):
+        with patch.object(site,"plaid",None),patch.object(site,"truelayer",None):
+            for path in ["/plaid/start","/plaid/balance","/truelayer/start","/truelayer/finish","/truelayer/refresh"]:
+                self.assertEqual(visit(path,{})[0],503)
+            self.assertEqual(visit("/truelayer/callback")[0],503)
+
+    def test_true_layer(self):
+        tl=TrueLayer("client","secret","example.org")
+        encode=lambda x:base64.urlsafe_b64encode(x).decode().rstrip("=")
+        raw=secrets.token_bytes(32)
+        challenge=encode(hashlib.sha256(raw).digest())
+        with patch.object(site,"truelayer",tl),patch.object(site,"gateway",None):
+            result=json.loads(visit("/truelayer/start",{"challenge":challenge})[1])
+            url=urlsplit(result["url"])
+            params=parse_qs(url.query)
+            self.assertEqual(url.hostname,"auth.truelayer-sandbox.com")
+            self.assertEqual(params["scope"],["accounts balance offline_access"])
+            self.assertEqual(params["providers"],["uk-cs-mock"])
+            self.assertEqual(params["redirect_uri"],["https://example.org/truelayer/callback"])
+            query="state="+result["state"]+"&code=demo"
+            payload={"state":result["state"],"verifier":encode(raw)}
+            self.assertEqual(visit("/callback",query=query)[0],503)
+            self.assertEqual(visit("/truelayer/finish",payload)[0],409)
+            self.assertEqual(visit("/truelayer/callback",query=query)[0],200)
+            self.assertEqual(visit("/truelayer/finish",dict(payload,verifier=challenge))[0],400)
+            with patch("starling_gateway.http.client.HTTPSConnection") as conn:
+                resp=conn.return_value.getresponse.return_value
+                resp.status=200
+                token={"access_token":"fake","refresh_token":"test","expires_in":900,
+                       "token_type":"Bearer","scope":"accounts balance offline_access"}
+                resp.read.return_value=json.dumps(token).encode()
+                status,data=visit("/truelayer/finish",payload)
+                self.assertEqual(status,200)
+                self.assertNotIn(b"secret",data)
+                self.assertEqual(conn.call_args.args[0],"auth.truelayer-sandbox.com")
+                self.assertEqual(conn.return_value.request.call_args.args[1],"/connect/token")
+                self.assertEqual(visit("/truelayer/finish",payload)[0],400)
+                del token["refresh_token"]
+                resp.read.return_value=json.dumps(token).encode()
+                self.assertEqual(json.loads(visit("/truelayer/refresh",{"refresh":"prior"})[1])["refresh_token"],"prior")
+                resp.read.return_value=json.dumps(dict(token,scope="accounts balance transactions")).encode()
+                self.assertEqual(visit("/truelayer/refresh",{"refresh":"prior"})[0],403)
+
+    def test_plaid(self):
+        demo=PlaidDemo("client","test-secret")
+        def response(identifier):
+            return {"accounts":[{"type":"depository","account_id":identifier,
+                "balances":{"current":Decimal("-12.34"),"iso_currency_code":"GBP"}}]}
+        with patch.object(site,"plaid",demo),patch.object(demo,"post",side_effect=[
+            {"public_token":"public-sandbox-demo"},{"access_token":"access-sandbox-demo"},
+            response("checking"),response("checking"),response("unexpected")]) as post:
+            self.assertEqual(visit("/plaid/start",{"demo":"US"})[0],400)
+            status,body=visit("/plaid/start",{"demo":"UK"})
+            self.assertEqual(status,200)
+            self.assertNotIn(b"access-sandbox",body)
+            self.assertNotIn(b"test-secret",body)
+            token=json.loads(body)["token"]
+            self.assertEqual(visit("/plaid/balance",{"token":"bad"+token})[0],403)
+            result=json.loads(visit("/plaid/balance",{"token":token})[1])
+            self.assertEqual(result,{"minor":-1234,"currency":"GBP","account":"checking"})
+            self.assertEqual(post.call_args.kwargs["options"]["account_ids"],["checking"])
+            self.assertEqual(visit("/plaid/balance",{"token":token})[0],502)
+            self.assertEqual(post.call_args_list[0].kwargs["institution_id"],"ins_117181")
+
+if __name__=="__main__":
+    unittest.main()
