@@ -1,41 +1,52 @@
-import unittest, base64, hashlib, secrets, urllib.parse, json
+import unittest, secrets, urllib.parse, json, time
 from unittest.mock import patch
-from starling_gateway import Gateway
+from starling_gateway import Gateway, TrueLayer, challenge_for
 
 class OAuthTest(unittest.TestCase):
     def setUp(self):
         self.app=Gateway("pilot","dummy-secret","pilot.invalid")
-        self.raw=secrets.token_bytes(32)
-        enc=lambda b:base64.urlsafe_b64encode(b).decode().rstrip("=")
-        self.verifier=enc(self.raw)
-        self.start=self.app.start(enc(hashlib.sha256(self.raw).digest()))
+        self.verifier=secrets.token_urlsafe(32)
+        self.start=self.app.start(challenge_for(self.verifier))
         self.state=self.start["state"]
+        self.ticket=self.start["ticket"]
 
-    def test_exchange(self):
-        self.assertNotIn("dummy-secret",self.start["url"])
-        params=urllib.parse.parse_qs(urllib.parse.urlsplit(self.start["url"]).query)
+    def test_stateless_exchange(self):
+        link=self.start["url"]
+        for private in ("dummy-secret",self.ticket,self.verifier):
+            self.assertNotIn(private,link)
+        params=urllib.parse.parse_qs(urllib.parse.urlsplit(link).query)
         self.assertEqual(params["scope"],["account-list:read balance:read"])
-        self.assertIsNone(self.app.finish(self.state,self.verifier))
-        self.assertTrue(self.app.callback("code=example&state="+self.state))
-        with self.assertRaises(ValueError):
-            self.app.finish(self.state,secrets.token_urlsafe(32))
-        with patch.object(self.app,"tokens",return_value={"ok":True}) as mock:
-            self.assertTrue(self.app.finish(self.state,self.verifier)["ok"])
+        self.assertEqual(params["code_challenge_method"],["S256"])
+        self.assertEqual(params["code_challenge"],[challenge_for(self.verifier)])
+        other=Gateway("pilot","dummy-secret","pilot.invalid")
+        with patch.object(other,"tokens",return_value={"ok":True}) as mock:
+            self.assertTrue(other.finish(self.state,self.verifier,self.ticket,"example")["ok"])
             mock.assert_called_once_with(grant_type="authorization_code",code="example",
-                                         redirect_uri="https://pilot.invalid/callback")
-        with self.assertRaises(KeyError):
-            self.app.finish(self.state,self.verifier)
+                redirect_uri="https://pilot.invalid/callback",code_verifier=self.verifier)
 
-    def test_denial(self):
-        with self.assertRaises(KeyError):
-            self.app.callback("code=x&state=wrong")
-        self.assertFalse(self.app.callback("error=access_denied&state="+self.state))
-        with self.assertRaises(PermissionError):
-            self.app.finish(self.state,self.verifier)
+    def test_wrong_phone_or_ticket(self):
+        with patch.object(self.app,"tokens") as send:
+            for state,verifier,ticket in [
+                (self.state,secrets.token_urlsafe(32),self.ticket),
+                (secrets.token_urlsafe(32),self.verifier,self.ticket),
+                (self.state,self.verifier,"invalid")
+            ]:
+                with self.assertRaises(PermissionError):
+                    self.app.finish(state,verifier,ticket,"code")
+            send.assert_not_called()
+
+    def test_binding(self):
+        for other in (TrueLayer("pilot","dummy-secret","pilot.invalid"),
+                      Gateway("pilot","dummy-secret","other.invalid"),
+                      Gateway("other","dummy-secret","pilot.invalid")):
+            with self.assertRaises(PermissionError):
+                other.finish(self.state,self.verifier,self.ticket,"code")
+
     def test_expiry(self):
-        with patch("starling_gateway.time.monotonic",return_value=10**14):
-            with self.assertRaises(KeyError):
-                self.app.callback("code=x&state="+self.state)
+        with patch("time.time",return_value=time.time()+301):
+            with self.assertRaises(PermissionError):
+                self.app.finish(self.state,self.verifier,self.ticket,"code")
+
     def test_refresh(self):
         with patch("starling_gateway.http.client.HTTPSConnection") as client:
             response=client.return_value.getresponse.return_value

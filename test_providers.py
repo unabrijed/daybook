@@ -38,9 +38,9 @@ class Providers(unittest.TestCase):
         tl=TrueLayer("client","secret","example.org")
         encode=lambda x:base64.urlsafe_b64encode(x).decode().rstrip("=")
         raw=secrets.token_bytes(32)
-        challenge=encode(hashlib.sha256(raw).digest())
+        challenge=encode(hashlib.sha256(encode(raw).encode()).digest())
         with patch.object(site,"truelayer",tl),patch.object(site,"gateway",None):
-            result=json.loads(visit("/truelayer/start",{"challenge":challenge})[1])
+            result=json.loads(visit("/truelayer/start",{"challenge":challenge,"flow":"android-v1"})[1])
             url=urlsplit(result["url"])
             params=parse_qs(url.query)
             self.assertEqual(url.hostname,"auth.truelayer-sandbox.com")
@@ -48,11 +48,10 @@ class Providers(unittest.TestCase):
             self.assertEqual(params["providers"],["uk-cs-mock"])
             self.assertEqual(params["redirect_uri"],["https://example.org/truelayer/callback"])
             query="state="+result["state"]+"&code=demo"
-            payload={"state":result["state"],"verifier":encode(raw)}
+            payload={"state":result["state"],"verifier":encode(raw),"ticket":result["ticket"],"code":"demo"}
             self.assertEqual(visit("/callback",query=query)[0],503)
-            self.assertEqual(visit("/truelayer/finish",payload)[0],409)
             self.assertEqual(visit("/truelayer/callback",query=query)[0],200)
-            self.assertEqual(visit("/truelayer/finish",dict(payload,verifier=challenge))[0],400)
+            self.assertEqual(visit("/truelayer/finish",dict(payload,verifier=challenge))[0],403)
             with patch("starling_gateway.http.client.HTTPSConnection") as conn:
                 resp=conn.return_value.getresponse.return_value
                 resp.status=200
@@ -64,7 +63,10 @@ class Providers(unittest.TestCase):
                 self.assertNotIn(b"secret",data)
                 self.assertEqual(conn.call_args.args[0],"auth.truelayer-sandbox.com")
                 self.assertEqual(conn.return_value.request.call_args.args[1],"/connect/token")
-                self.assertEqual(visit("/truelayer/finish",payload)[0],400)
+                self.assertIn("code_verifier="+encode(raw),conn.return_value.request.call_args.kwargs["body"])
+                resp.status=400
+                self.assertEqual(visit("/truelayer/finish",payload)[0],403)
+                resp.status=200
                 del token["refresh_token"]
                 resp.read.return_value=json.dumps(token).encode()
                 self.assertEqual(json.loads(visit("/truelayer/refresh",{"refresh":"prior"})[1])["refresh_token"],"prior")

@@ -156,13 +156,13 @@ dialog p{font-size:13px;margin-top:12px}
 <h2>Online demo</h2><p>When you choose SimpleFIN, the phone contacts its demo server directly. SimpleFIN sees your network connection and provides sample checking data. DayBook requests the balance only. Your profile stays on the phone.</p>
 <h2>UK sandbox tests</h2><p>When enabled, TrueLayer opens a browser for Mock Bank approval. DayBook exchanges and renews access through this service. Your phone reads the account list and balances directly from TrueLayer. Plaid tests use an automatically generated sandbox account. This service receives its simulated balance, returns it to your phone and keeps no balance history. The phone holds an encrypted reference for later checks. These tests never need a real bank login.</p>
 <h2>Starling approval</h2><p>When enabled, the UK sandbox redirects you to Starling for approval to read accounts and balances. The sign-in service handles temporary codes and exchanges and refreshes tokens. The phone retrieves balances directly from the bank’s sandbox. This service does not store a balance database or write credentials to application logs.</p>
-<p>For Starling and TrueLayer, Redis temporarily holds a random request ID, a challenge and the bank’s one-time approval code or denial. DayBook removes this record when the phone claims it. Unclaimed records expire five minutes after setup starts. Your balance history stays on your phone.</p>
+<p>For Starling and TrueLayer, the app keeps a pending approval in memory for up to five minutes. The bank can return directly to the app. If the browser opens this site instead, the callback address contains a one-time code or a denial. The service exchanges codes and renews tokens without saving approval records. Your balance history stays on your phone.</p>
 <p>The hosting provider processes network requests and may retain technical logs. The website uses no analytics or advertising cookies. Revoke access separately with the provider.</p>
 </section>
 <section class="legal terms-text">
 <h2>Testing limits</h2><p>This experimental Android service is independent of the bank. It does not provide a bank account or initiate payments. Test connections can expire or fail. Daily checks may be delayed or missed. The results cannot establish customer identity, account ownership or a right to repayment.</p>
 <p>Do not enter real banking credentials on this site. Stop the test by disconnecting in the app and withdrawing any provider permissions.</p></section>
-<section class="legal result-text"><p><a href="/">About the pilot</a></p></section>
+<section class="legal result-text"><a id="return-to-app" hidden style="display:inline-block;background:#103732;color:white;border-radius:14px;padding:14px 22px;text-decoration:none">Open DayBook</a><p><a href="/">About the pilot</a></p></section>
 </div></main>
 <footer><span>DayBook · Android pilot</span><nav><a href="/privacy">Privacy</a><a href="/terms">Pilot terms</a></nav></footer>
 @@SCRIPT@@

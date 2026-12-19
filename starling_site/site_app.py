@@ -1,9 +1,10 @@
-"""Public pages and sandbox handoff. Vercel instances share short-lived OAuth state."""
+"""Public pages and stateless sandbox token exchange."""
 import base64, hashlib
 import html
 import json
 import os
 import time
+import urllib.parse
 from collections import deque
 from http import HTTPStatus
 from pathlib import Path
@@ -15,24 +16,25 @@ def configured(prefix="STARLING",kind=Gateway):
     client=os.getenv(prefix+"_CLIENT_ID","").strip()
     secret=os.getenv(prefix+"_CLIENT_SECRET","").strip()
     host=os.getenv("DAYBOOK_HOST") or os.getenv("VERCEL_PROJECT_PRODUCTION_URL")
-    url=os.getenv("REDIS_URL","")
-    if not (client and secret and host and url.startswith("rediss://")):
-        return None
-    from redis import Redis
-    return kind(client,secret,host,store=Redis.from_url(url,socket_timeout=3,socket_connect_timeout=3))
+    return kind(client,secret,host) if client and secret and host else None
 
 gateway=configured()
 truelayer=configured("TRUELAYER",TrueLayer)
 plaid=PlaidDemo.configured(None if os.getenv("VERCEL") else Path(__file__).resolve().parents[1]/".env")
 template=Path(__file__).with_name("index.html").read_text()
 script=Path(__file__).with_name("preview.js").read_text()
-digest=base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+return_script=Path(__file__).with_name("return.js").read_text()
+asset_links=json.loads(Path(__file__).with_name("assetlinks.json").read_text())
+def script_hash(source):
+    return base64.b64encode(hashlib.sha256(source.encode()).digest()).decode()
+digest=script_hash(script)
+return_digest=script_hash(return_script)
 calls=deque()
 pages={
     "/": ("Your balance, day by day.", "See how a bank balance changes over time. Try the Android pilot with simulated accounts, then review the history on your phone.", "Balance preview"),
     "/privacy": ("Your log stays on your phone.", "This sandbox uses simulated bank accounts. Do not use real account details or credentials here.", "Privacy"),
     "/terms": ("For testing only.", "Use fictional accounts and test balances. This independent pilot offers no payments, financial advice or guarantee of a balance.", "Pilot terms"),
-    "ok": ("Approval received.", "Return to the Android app on this phone and tap Finish connecting within five minutes. You can close this browser tab.", "Return to the app"),
+    "ok": ("Return to DayBook", "Open the app on this phone and unlock it to finish. If the button does not open DayBook, check that you have the latest pilot installed.", "Bank connection"),
     "error": ("Connection incomplete.", "Return to the Android app to restart the connection. This can happen when approval is declined or the request expires.", "Bank connection"),
     "waiting": ("Setup in progress.", "The UK bank connection is not enabled yet. Try the SimpleFIN sample account or the offline demo in the Android app.", "Bank connection"),
 }
@@ -45,7 +47,19 @@ def render(key):
         "@@PLAID@@","Configured" if plaid else "Setup pending").replace(
         "@@TRUE@@","Configured" if truelayer else "Access pending").replace(
         "@@STAR@@","Configured" if gateway else "Setup pending").replace(
-        "@@SCRIPT@@","<script>"+script+"</script>" if key=="/" else "")
+        "@@SCRIPT@@","<script>"+script+"</script>" if key=="/" else
+        '<script>'+return_script+'</script>' if key=="ok" else "")
+
+def valid_callback(query):
+    if len(query)>8192:
+        return False
+    params=urllib.parse.parse_qs(query,keep_blank_values=True,max_num_fields=12)
+    if any(len(values)!=1 for values in params.values()) or not KEY.fullmatch(params["state"][0]):
+        return False
+    if ("code" in params)==("error" in params):
+        return False
+    value=params.get("error",params.get("code"))[0]
+    return 1<=len(value)<=4096 and value.isascii() and all(33<=ord(c)<=126 for c in value)
 
 def endpoint(env):
     path=env["PATH_INFO"]
@@ -53,6 +67,8 @@ def endpoint(env):
     if method in ("GET","HEAD"):
         if path in ("/","/privacy","/terms"):
             return 200,render(path)
+        if path=="/.well-known/assetlinks.json":
+            return 200,asset_links
         if path=="/health":
             return 200,{"ok":True,"revision":os.getenv("VERCEL_GIT_COMMIT_SHA","local")[:12],"starlingConfigured":gateway is not None,
                 "trueLayerConfigured":truelayer is not None,"plaidConfigured":plaid is not None}
@@ -62,7 +78,7 @@ def endpoint(env):
                 return 503,render("waiting")
             try:
                 query=env.get("QUERY_STRING","")
-                if len(query)<=8192 and provider.callback(query):
+                if valid_callback(query):
                     return 200,render("ok")
             except (ValueError,KeyError,TypeError):
                 pass
@@ -103,12 +119,11 @@ def endpoint(env):
         if path=="/plaid/balance":
             return 200,provider.balance(args["token"])
         if path=="/start":
+            if args.get("flow")!="android-v1":
+                return 426,{"error":"update_android_pilot"}
             return 200,provider.start(args["challenge"])
         if path=="/finish":
-            if not KEY.fullmatch(args["state"]):
-                raise ValueError()
-            tokens=provider.finish(args["state"],args["verifier"])
-            return (409,{}) if tokens is None else (200,tokens)
+            return 200,provider.finish(args["state"],args["verifier"],args["ticket"],args["code"])
         if not 1<=len(args["refresh"])<=8192:
             raise ValueError()
         return 200,provider.tokens(grant_type="refresh_token",refresh_token=args["refresh"])
@@ -129,13 +144,14 @@ def application(env, start_response):
 
     page=isinstance(data,str)
     body=(data if page else json.dumps(data)).encode()
+    allowed_script=return_digest if env["PATH_INFO"] in ("/callback","/truelayer/callback") else digest
     headers=[
         ("Content-Type","text/html; charset=utf-8" if page else "application/json"),
         ("Content-Length",str(len(body))),
         ("Cache-Control","no-store"),
         ("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),
         ("Permissions-Policy","camera=(), microphone=(), geolocation=()"),
-        ("Content-Security-Policy","default-src 'none'; script-src 'sha256-"+digest+"'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
+        ("Content-Security-Policy","default-src 'none'; script-src 'sha256-"+allowed_script+"'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
     ]
     start_response(str(code)+" "+HTTPStatus(code).phrase,headers)
     return [b"" if env["REQUEST_METHOD"]=="HEAD" else body]
