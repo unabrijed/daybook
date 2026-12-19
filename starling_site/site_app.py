@@ -23,7 +23,7 @@ def configured(prefix="STARLING",kind=Gateway):
 
 gateway=configured()
 truelayer=configured("TRUELAYER",TrueLayer)
-plaid=PlaidDemo.configured()
+plaid=PlaidDemo.configured(None if os.getenv("VERCEL") else Path(__file__).resolve().parents[1]/".env")
 template=Path(__file__).with_name("index.html").read_text()
 script=Path(__file__).with_name("preview.js").read_text()
 digest=base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
