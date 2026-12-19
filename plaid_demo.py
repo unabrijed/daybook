@@ -11,9 +11,14 @@ from decimal import Decimal
 class PlaidDemo:
     @classmethod
     def configured(cls):
-        client=os.getenv("PLAID_CLIENT_ID","").strip()
-        secret=os.getenv("PLAID_SANDBOX_SECRET","").strip()
-        return cls(client,secret) if client and secret else None
+        pairs=(("PLAID_CLIENT_ID","PLAID_SANDBOX_SECRET"),("PLAID_API_ID","PLAID_API_SECRET"))
+        values=os.environ
+        # Never combine credentials from different sources or naming conventions.
+        for pair in pairs:
+            client,secret=((values.get(key) or "").strip() for key in pair)
+            if client and secret:
+                return cls(client,secret)
+        return None
 
     def __init__(self,client,secret):
         from cryptography.fernet import Fernet
