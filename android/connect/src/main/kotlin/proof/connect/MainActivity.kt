@@ -7,6 +7,7 @@ import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -44,7 +45,6 @@ private val muted=Color(0xff4D6661)
 private val shape=RoundedCornerShape(20.dp)
 private val stamp=DateTimeFormatter.ofPattern("dd MMM yyyy  ·  HH:mm",Locale.ENGLISH).withZone(ZoneId.systemDefault())
 private enum class Page { WELCOME, LOCKED, HOME, CHOOSE, DETAILS, DEMOS, MANUAL, APPROVE, ACCOUNTS, HISTORY, SETTINGS }
-private class Pending(val provider:Bank,val state:String,val verifier:String,val daily:Boolean)
 
 class MainActivity : ComponentActivity() {
     private val local by lazy { Local(applicationContext) }
@@ -73,6 +73,8 @@ class MainActivity : ComponentActivity() {
     private var generation=0
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
+        // A cold start has no matching in-memory approval.
+        if(intent.action==Intent.ACTION_VIEW) intent.data=null
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         region=deviceRegion()
         if(!local.exists()) page=Page.WELCOME
@@ -80,6 +82,14 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme=lightColorScheme(primary=ink,onPrimary=Color.White,background=paper,
                 onBackground=ink,surface=paper,onSurface=ink,secondaryContainer=lime)) { Screen() }
         }
+    }
+    override fun onNewIntent(intent:Intent) {
+        super.onNewIntent(intent)
+        if(intent.action!=Intent.ACTION_VIEW) return
+        val link=intent.dataString ?: return
+        intent.data=null
+        val next=pending?.receive(link,BuildConfig.GATEWAY,SystemClock.elapsedRealtime()) ?: return
+        pending=next
     }
     override fun onStop() {
         if(page!=Page.WELCOME || local.exists()) {
@@ -197,22 +207,35 @@ class MainActivity : ComponentActivity() {
                 val provider=bank
                 val expected=if(provider==Bank.TRUELAYER) "auth.truelayer-sandbox.com" else "oauth-sandbox.starlingbank.com"
                 val (secret,challenge)=challenges()
-                io({ Https.exchange(provider.prefix+"/start",mapOf("challenge" to challenge)) }) { data ->
+                val started=SystemClock.elapsedRealtime()
+                io({ Https.exchange(provider.prefix+"/start",mapOf("flow" to "android-v1","challenge" to challenge)) }) { data ->
                     val url=Uri.parse(data.text("url"))
                     val state=data.text("state")
-                    require(url.scheme=="https" && url.encodedAuthority==expected
-                        && url.getQueryParameter("state")==state && state.length==43)
-                    pending=Pending(provider,state,secret,daily)
+                    require(url.scheme=="https" && url.encodedAuthority==expected &&
+                        url.getQueryParameter("state")==state && state.matches(Regex("[A-Za-z0-9_-]{43}")) &&
+                        url.getQueryParameter("code_challenge")==challenge &&
+                        url.getQueryParameter("code_challenge_method")=="S256" &&
+                        url.getQueryParameter("redirect_uri")=="https://"+BuildConfig.GATEWAY+provider.prefix+"/callback")
+                    pending=Pending(provider,state,secret,data.text("ticket"),daily,started)
+                    lifecycleScope.launch {
+                        delay((started+APPROVAL_MS-SystemClock.elapsedRealtime()).coerceAtLeast(0))
+                        if(pending?.state==state) {
+                            pending=null
+                            if(page==Page.HOME) message="Approval expired. Choose the bank again."
+                        }
+                    }
                     startActivity(Intent(Intent.ACTION_VIEW,url))
                 }
             }
         }
     }
     private fun finishFlow(p:Pending) {
+        if(pending!==p || busy || !p.ready) return
+        pending=null
         bank=p.provider
         daily=p.daily
         io({
-            val response=Https.exchange(p.provider.prefix+"/finish",mapOf("state" to p.state,"verifier" to p.verifier))
+            val response=Https.exchange(p.provider.prefix+"/finish",p.exchange(SystemClock.elapsedRealtime()))
             val link=authorize(response,p.provider)
             if(p.provider==Bank.TRUELAYER) Banks().trueLayerAccounts(link) else Banks().starlingAccounts(link)
         }) {
@@ -458,9 +481,12 @@ class MainActivity : ComponentActivity() {
         pending?.let { p ->
             panel {
                 Text(p.provider.title+" approval",fontWeight=FontWeight.Bold)
-                note("After approving access in your browser, continue here within five minutes.")
-                action("Finish connecting") { finishFlow(p) }
-                TextButton({pending=null;message=""},enabled=!busy){Text("Cancel connection")}
+                when {
+                    p.denied -> note("Approval declined. Close this request and try again when ready.")
+                    p.ready -> action("Finish connecting") { finishFlow(p) }
+                    else -> note("Approve in your browser within five minutes. If prompted, tap Open DayBook.")
+                }
+                TextButton({pending=null;message=""},enabled=!busy){Text(if(p.denied) "Close" else "Cancel connection")}
             }
         }
         for(log in d.manual) panel {

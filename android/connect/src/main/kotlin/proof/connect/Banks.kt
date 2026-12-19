@@ -106,7 +106,7 @@ internal object Https : Transport {
             val status=c.responseCode
             if (status==503 && path.endsWith("/start")) throw Problem("This sandbox is awaiting setup. Try SimpleFIN or the offline demo.")
             if (status==502 && path.startsWith("/plaid/")) throw Problem("Plaid could not return a sample balance. Try again later.",true)
-            if (status==409 && path.endsWith("/finish")) throw Problem("Approval is still pending. Return after approving access.")
+            if (status==426) throw Problem("Update the DayBook pilot to start a new approval.")
             if (status !in 200..201) {
                 val hint=when {
                     status in 300..399 -> "The sandbox redirected the request. Stopped for safety."

@@ -13,8 +13,9 @@ android {
         minSdk 30
         targetSdk 36
         buildConfigField 'String', 'GATEWAY', '"'+gatewayHost+'"'
-        versionCode 7
-        versionName '0.7-pilot'
+        manifestPlaceholders = [callbackHost: gatewayHost ?: 'disabled.invalid']
+        versionCode 8
+        versionName '0.8-pilot'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     // Local debug signing identity. Keep the installable pilot non-debuggable.

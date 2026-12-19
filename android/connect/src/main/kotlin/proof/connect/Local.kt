@@ -21,7 +21,8 @@ internal fun day(time:Long) = Instant.ofEpochMilli(time).atZone(ZoneOffset.UTC).
 internal fun challenges():Pair<String,String> {
     val secret=ByteArray(32).also { SecureRandom().nextBytes(it) }
     val b64=Base64.getUrlEncoder().withoutPadding()
-    return b64.encodeToString(secret) to b64.encodeToString(MessageDigest.getInstance("SHA-256").digest(secret))
+    val verifier=b64.encodeToString(secret)
+    return verifier to b64.encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
 }
 internal val Bank.prefix get()=if(this==Bank.TRUELAYER) "/truelayer" else ""
 internal fun authorize(data:com.fasterxml.jackson.databind.JsonNode,bank:Bank=Bank.STARLING):Connection {
