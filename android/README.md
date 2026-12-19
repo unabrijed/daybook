@@ -18,6 +18,12 @@ Install `connect/build/outputs/apk/debug/connect-debug.apk` on a test device. Th
 
 The release variant uses the local debug signing identity for pilot testing. Keep provider secrets on the server. Only the gateway hostname is compiled into the app.
 
+## App Links
+
+Register `https://HOST/callback` for Starling and `https://HOST/truelayer/callback` for TrueLayer. Supply the same host to Gradle and the gateway. The service exposes `starling_site/assetlinks.json` at `/.well-known/assetlinks.json`. This file contains the SHA-256 signing certificate fingerprint of the distributed pilot. For your own deployment, replace the fingerprint with the one from `apksigner verify --print-certs` on your APK. Never upload a signing key. Use a dedicated release identity before distributing a production build.
+
+Use **Test connections** in the United Kingdom to start a browser approval. If Android does not open the app directly, use **Open DayBook** in Chrome on the same phone. Unlock the app and tap **Finish connecting**. Start over if the app is recreated, the request is cancelled, or five minutes elapse. A browser denial never initiates a token exchange.
+
 ## Try a local log
 
 1. Confirm the suggested device region or tap **Change**. The country picker uses Android’s country list and needs no GPS access.
