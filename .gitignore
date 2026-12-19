@@ -9,3 +9,4 @@ __pycache__/
 *.log
 *.apk
 *.keystore
+node_modules/
