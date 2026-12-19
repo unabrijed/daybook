@@ -4,6 +4,8 @@ import hashlib
 import http.client
 import json
 import os
+import ssl
+import sys
 import time
 from collections import deque
 from decimal import Decimal
@@ -32,7 +34,12 @@ class PlaidDemo:
         self.starts=deque()
 
     def post(self,path,**params):
-        conn=http.client.HTTPSConnection("sandbox.plaid.com",timeout=6)
+        context=ssl.create_default_context()
+        # Some python.org macOS installs have no OpenSSL CA bundle configured.
+        if (sys.platform=="darwin" and not context.get_ca_certs()
+                and "SSL_CERT_FILE" not in os.environ and "SSL_CERT_DIR" not in os.environ):
+            context.load_verify_locations(cafile="/etc/ssl/cert.pem")
+        conn=http.client.HTTPSConnection("sandbox.plaid.com",timeout=6,context=context)
         try:
             conn.request("POST",path,body=json.dumps(params),headers={
                 "Content-Type":"application/json","Plaid-Version":"2020-09-14",
