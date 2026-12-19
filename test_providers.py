@@ -16,6 +16,18 @@ class Providers(unittest.TestCase):
         with patch.dict("os.environ",{"PLAID_CLIENT_ID":"client","PLAID_API_SECRET":"other"},clear=True):
             self.assertIsNone(PlaidDemo.configured())
 
+    def test_plaid_file(self):
+        import os
+        with patch.dict(os.environ,{},clear=True),patch("dotenv.dotenv_values",return_value={
+            "PLAID_API_ID":"test","PLAID_API_SECRET":"file-only","UNRELATED":"unused"
+        }) as read:
+            demo=PlaidDemo.configured(".env")
+            self.assertEqual((demo.client,demo.secret),("test","file-only"))
+            self.assertNotIn("UNRELATED",os.environ)
+            with patch.dict(os.environ,{"PLAID_API_ID":"override"}):
+                self.assertIsNone(PlaidDemo.configured(".env"))
+            read.assert_called_once_with(".env",interpolate=False)
+
     def test_disabled(self):
         with patch.object(site,"plaid",None),patch.object(site,"truelayer",None):
             for path in ["/plaid/start","/plaid/balance","/truelayer/start","/truelayer/finish","/truelayer/refresh"]:
