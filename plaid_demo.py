@@ -10,10 +10,13 @@ from decimal import Decimal
 
 class PlaidDemo:
     @classmethod
-    def configured(cls):
+    def configured(cls,env_file=None):
         pairs=(("PLAID_CLIENT_ID","PLAID_SANDBOX_SECRET"),("PLAID_API_ID","PLAID_API_SECRET"))
         values=os.environ
         # Never combine credentials from different sources or naming conventions.
+        if env_file and not any(key in values for pair in pairs for key in pair):
+            from dotenv import dotenv_values
+            values=dotenv_values(env_file,interpolate=False)
         for pair in pairs:
             client,secret=((values.get(key) or "").strip() for key in pair)
             if client and secret:
