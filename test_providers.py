@@ -7,6 +7,15 @@ from plaid_demo import PlaidDemo
 from urllib.parse import urlsplit,parse_qs
 
 class Providers(unittest.TestCase):
+    def test_plaid_configuration(self):
+        with patch.dict("os.environ",{"PLAID_API_ID":" alias ","PLAID_API_SECRET":" demo "},clear=True):
+            demo=PlaidDemo.configured()
+            self.assertEqual((demo.client,demo.secret),("alias","demo"))
+            with patch.dict("os.environ",{"PLAID_CLIENT_ID":"original","PLAID_SANDBOX_SECRET":"sandbox"}):
+                self.assertEqual(PlaidDemo.configured().client,"original")
+        with patch.dict("os.environ",{"PLAID_CLIENT_ID":"client","PLAID_API_SECRET":"other"},clear=True):
+            self.assertIsNone(PlaidDemo.configured())
+
     def test_disabled(self):
         with patch.object(site,"plaid",None),patch.object(site,"truelayer",None):
             for path in ["/plaid/start","/plaid/balance","/truelayer/start","/truelayer/finish","/truelayer/refresh"]:
