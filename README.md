@@ -28,9 +28,11 @@ The dashboard works without credentials. Use Vercel's environment settings for s
 
 | Provider | Variables | Redirect path |
 | --- | --- | --- |
-| Plaid | `PLAID_CLIENT_ID`, `PLAID_SANDBOX_SECRET` | Simulator, no browser redirect |
+| Plaid | `PLAID_API_ID`, `PLAID_API_SECRET` or `PLAID_CLIENT_ID`, `PLAID_SANDBOX_SECRET` | Simulator, no browser redirect |
 | TrueLayer Data v1 | `TRUELAYER_CLIENT_ID`, `TRUELAYER_CLIENT_SECRET`, `REDIS_URL` | `/truelayer/callback` |
 | Starling | `STARLING_CLIENT_ID`, `STARLING_CLIENT_SECRET`, `REDIS_URL` | `/callback` |
+
+For local Plaid tests, put one complete pair of sandbox credentials in `daybook/.env` and restart the server. Exported Plaid settings take precedence over the file. The original `PLAID_CLIENT_ID` pair wins if both pairs are complete. Vercel uses its own environment settings.
 
 Register redirect paths on the HTTPS production domain. The gateway reads `VERCEL_PROJECT_PRODUCTION_URL` or an explicit `DAYBOOK_HOST` hostname. Browser flows require a TLS Redis URL beginning with `rediss://` so separate function instances can share one-time approval state for up to five minutes. The health flags describe configuration only.
 
