@@ -24,6 +24,18 @@ class OAuthTest(unittest.TestCase):
             mock.assert_called_once_with(grant_type="authorization_code",code="example",
                 redirect_uri="https://pilot.invalid/callback",code_verifier=self.verifier)
 
+    def test_optional_scope_bound_to_starling_approval(self):
+        challenge=challenge_for(self.verifier)
+        start=self.app.start(challenge,identifiers=True)
+        params=urllib.parse.parse_qs(urllib.parse.urlsplit(start["url"]).query)
+        self.assertEqual(params["scope"],["account-identifier:read account-list:read balance:read"])
+        with patch.object(self.app,"tokens") as exchange:
+            self.app.finish(start["state"],self.verifier,start["ticket"],"code")
+            self.assertTrue(exchange.call_args.kwargs["identifiers"])
+        other=TrueLayer("pilot","dummy-secret","pilot.invalid")
+        with self.assertRaises(ValueError):
+            other.start(challenge,identifiers=True)
+
     def test_wrong_phone_or_ticket(self):
         with patch.object(self.app,"tokens") as send:
             for state,verifier,ticket in [
@@ -56,6 +68,13 @@ class OAuthTest(unittest.TestCase):
             response.read.return_value=json.dumps(data)
             self.assertEqual(self.app.tokens(grant_type="refresh_token",refresh_token="old")["refresh_token"],"fake-refresh")
             self.assertEqual(client.call_args.args[0],"api-sandbox.starlingbank.com")
+            with self.assertRaises(PermissionError):
+                self.app.tokens(identifiers=True,grant_type="refresh_token",refresh_token="old")
+            data["scope"]+=" account-identifier:read"
+            response.read.return_value=json.dumps(data)
+            with self.assertRaises(PermissionError):
+                self.app.tokens(grant_type="refresh_token",refresh_token="old")
+            self.assertTrue(self.app.tokens(identifiers=True,grant_type="refresh_token",refresh_token="old")["identifiers"])
             data["scope"]+=" payee:write"
             response.read.return_value=json.dumps(data)
             with self.assertRaises(PermissionError):

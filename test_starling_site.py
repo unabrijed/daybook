@@ -36,6 +36,18 @@ class WebTest(unittest.TestCase):
             self.assertTrue(site.configured())
             self.assertIsNone(site.configured("TRUELAYER"))
 
+    def test_scoped_request_only_accepts_consent_flag(self):
+        g=Gateway("example-client","fake-secret","example.invalid")
+        start=dict(flow="android-v1",challenge=secrets.token_urlsafe(32),identifiers="yes")
+        with patch.object(site,"gateway",g):
+            self.assertEqual(visit("/start",start)[0],200)
+            self.assertEqual(visit("/start",dict(start,number="00123456"))[0],400)
+            self.assertEqual(visit("/start",dict(start,identifiers="invalid"))[0],400)
+            self.assertEqual(visit("/finish",dict(state="s",ticket="t",code="c",verifier="v",identifiers="yes"))[0],400)
+            with patch.object(g,"tokens",return_value={}) as exchange:
+                self.assertEqual(visit("/refresh",dict(refresh="r",identifiers="yes"))[0],200)
+                exchange.assert_called_once_with(identifiers=True,grant_type="refresh_token",refresh_token="r")
+
     def test_browser_handoff(self):
         g=Gateway("example-client","fake-secret","example.invalid")
         verifier=secrets.token_urlsafe(32)
