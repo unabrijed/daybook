@@ -47,8 +47,8 @@ enum class Bank(val title:String, val currency:String) {
 // Only the synthetic account credentials live in this object. Never log it.
 class Connection(val bank:Bank, val token:String="", val installation:String="",
                  val privateKey:String="", val publicKey:String="", val account:String="",
-                 val refresh:String="", val expires:Long=0) {
-    fun select(id:String) = Connection(bank,token,installation,privateKey,publicKey,id,refresh,expires)
+                 val refresh:String="", val expires:Long=0, val identifiers:Boolean=false) {
+    fun select(id:String) = Connection(bank,token,installation,privateKey,publicKey,id,refresh,expires,identifiers)
 }
 
 class Reply(val bytes:ByteArray, val signature:String="")
@@ -84,6 +84,7 @@ internal object Https : Transport {
         return parse(reply.bytes)
     }
     private fun send(host:String, path:String,headers:Map<String,String>,body:ByteArray?):Reply {
+        check(BuildConfig.DEMO) { "No connected providers in the offline build" }
         val url=URL("https://"+host+path)
         require(url.host==host && url.userInfo==null && url.port == -1 && path.startsWith("/"))
         val c=url.openConnection() as HttpsURLConnection
@@ -215,12 +216,27 @@ internal class Banks(private val http:Transport=Https) {
         http.request(Bank.STARLING,"/api/v2/accounts"+suffix,
             mapOf("Authorization" to "Bearer "+checkedToken(token)),null)
 
-    fun starlingAccounts(link:Connection):List<Connection> {
+    fun starlingDetails(link:Connection):StarlingDetails? {
+        require(link.bank==Bank.STARLING && link.identifiers && UUID.fromString(link.account).toString()==link.account)
+        return ukDetails(starling(link.token,"/"+link.account+"/identifiers"))
+    }
+
+    fun starlingAccounts(link:Connection,request:StarlingRequest=StarlingRequest("",false)):List<Connection> {
+        require(link.bank==Bank.STARLING && request.valid)
+        if(request.identifiers && !link.identifiers)
+            throw Problem("Starling did not grant account details. Try again with only the account ID.")
         val token=link.token
         val accounts=parse(starling(token).bytes).list("accounts").filter { it.text("currency")=="GBP" }
         val ids=accounts.map { it.text("accountUid").also { id->require(UUID.fromString(id).toString()==id) } }
         require(ids.distinct().size==ids.size)
-        return ids.map { link.select(it) }
+        val approved=ids.map(link::select)
+        if(request.reference.isEmpty()) return approved
+        val matches=approved.filter {
+            if(request.byNumber) starlingDetails(it)?.number==request.reference
+            else it.account==request.reference
+        }
+        if(matches.isEmpty()) throw Problem("No approved GBP account matched. Check the test number or ID and try again.")
+        return matches
     }
 
     private fun bunq(path:String, payload:ByteArray?=null, auth:String?=null, signingKey:String?=null):Reply {

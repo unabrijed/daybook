@@ -8,7 +8,8 @@ internal const val APPROVAL_MS = 300_000L
 // Deliberately kept in activity memory only. Recreating the activity requires a fresh approval.
 internal class Pending(
     val provider:Bank, val state:String, private val verifier:String, private val ticket:String,
-    val daily:Boolean, val started:Long, private val code:String?=null, val denied:Boolean=false
+    val daily:Boolean, val started:Long, private val code:String?=null, val denied:Boolean=false,
+    val request:StarlingRequest?=null
 ) {
     val ready get() = code!=null
     fun expired(now:Long) = now-started !in 0L until APPROVAL_MS
@@ -27,7 +28,7 @@ internal class Pending(
         if(params["state"]!=state || ("code" in params)==("error" in params)) return null
         val result=params["code"] ?: params.getValue("error")
         if(result.length !in 1..4096 || result.any { it !in '!'..'~' }) return null
-        return Pending(provider,state,verifier,ticket,daily,started,params["code"],"error" in params)
+        return Pending(provider,state,verifier,ticket,daily,started,params["code"],"error" in params,request)
     }
 
     fun exchange(now:Long):Map<String,String> {

@@ -30,13 +30,15 @@ internal fun authorize(data:com.fasterxml.jackson.databind.JsonNode,bank:Bank=Ba
     val duration=data.integer("expires_in")
     require(duration in 1..31536000)
     return Connection(bank,data.text("access_token"),refresh=data.text("refresh_token"),
-        expires=System.currentTimeMillis()+duration*1000)
+        expires=System.currentTimeMillis()+duration*1000,
+        identifiers=bank==Bank.STARLING && data.path("identifiers").booleanValue())
 }
 
 internal class Profile(val name:String,val region:String)
 internal class Plan(val connection:Connection,val enabled:Boolean,val id:String=UUID.randomUUID().toString())
 internal class Row(val time:Long,val reading:Reading)
-internal class Summary(val bank:Bank,val active:Boolean,val lastIssue:Boolean,val rows:List<Row>,val fingerprint:String)
+internal class Summary(val bank:Bank,val active:Boolean,val lastIssue:Boolean,val rows:List<Row>,val fingerprint:String,
+                       val identifiers:Boolean)
 internal class Dashboard(val profile:Profile,val summaries:List<Summary>,val manual:List<ManualLog>)
 
 internal class Local(private val ctx:Context) {
@@ -75,11 +77,12 @@ internal class Local(private val ctx:Context) {
     private fun encodePlan(plan:Plan)=with(plan.connection) {
         encrypted(bank.name,mapOf("token" to token,"installation" to installation,"private" to privateKey,
             "public" to publicKey,"account" to account,"id" to plan.id,"daily" to plan.enabled,
-            "refresh" to refresh,"expires" to expires))
+            "refresh" to refresh,"expires" to expires,"identifiers" to identifiers))
     }
     private fun plan(bank:Bank):Plan? = load(bank.name)?.let {
         Plan(Connection(bank,it.text("token"),it.text("installation"),it.text("private"),it.text("public"),
-            it.text("account"),it.text("refresh"),it.integer("expires")),it.required("daily").booleanValue(),it.text("id"))
+            it.text("account"),it.text("refresh"),it.integer("expires"),it.path("identifiers").booleanValue()),
+            it.required("daily").booleanValue(),it.text("id"))
     }
     private fun recordKeys(id:String)=prefs.all.keys.filter { it.startsWith(id+"/") }.sortedDescending()
     private fun record(plan:Plan,obs:Observation,install:Boolean=false) {
@@ -94,6 +97,7 @@ internal class Local(private val ctx:Context) {
         check(edit.commit())
     }
     fun connect(link:Connection,daily:Boolean,banks:Banks=Banks(),first:Observation?=null) {
+        check(BuildConfig.DEMO)
         val observation=first ?: banks.fetch(link)
         synchronized(lock) {
             check(exists() && plan(link.bank)==null)
@@ -104,7 +108,7 @@ internal class Local(private val ctx:Context) {
     }
     fun dashboard():Dashboard=synchronized(lock) {
         val info=load("profile")!!
-        val list=Bank.entries.mapNotNull { bank ->
+        val list=if(!BuildConfig.DEMO) emptyList() else Bank.entries.mapNotNull { bank ->
             val plan=plan(bank) ?: return@mapNotNull null
             val rows=recordKeys(plan.id).map { key ->
                 val o=load(key)!!
@@ -114,7 +118,7 @@ internal class Local(private val ctx:Context) {
             }
             val fp=if(bank==Bank.BUNQ) MessageDigest.getInstance("SHA-256")
                 .digest(plan.connection.publicKey.bytes64()).base64() else ""
-            Summary(bank,plan.enabled,prefs.contains(plan.id),rows,fp)
+            Summary(bank,plan.enabled,prefs.contains(plan.id),rows,fp,plan.connection.identifiers)
         }
         val manual=prefs.all.keys.filter { it.startsWith("manual/") }.sorted().map { id ->
             ManualLog.decode(id,load(id)!!)
@@ -170,8 +174,42 @@ internal class Local(private val ctx:Context) {
         Unit
     }
 
-    // One caller per bank. Check the enrollment again after network IO in case of unlink.
+    // Caller holds the provider gate. Recheck the enrollment after network I/O.
+    private fun fresh(p:Plan,now:Long):Plan? {
+        val link=p.connection
+        val bank=link.bank
+        if((bank!=Bank.STARLING && bank!=Bank.TRUELAYER) || now+60000<link.expires) return p
+        val params=mutableMapOf("refresh" to link.refresh)
+        if(link.identifiers) params["identifiers"]="yes"
+        val updated=authorize(Https.exchange(bank.prefix+"/refresh",params),bank).select(link.account)
+        return synchronized(lock) {
+            val latest=plan(bank) ?: return null
+            if(latest.id!=p.id) return null
+            val revised=Plan(updated,latest.enabled,p.id)
+            check(prefs.edit().putString(bank.name,encodePlan(revised)).commit())
+            revised
+        }
+    }
+
+    fun starlingDetails(account:String,banks:Banks=Banks()):StarlingDetails? = synchronized(gates.getValue(Bank.STARLING)) {
+        check(BuildConfig.DEMO)
+        val p=synchronized(lock) { checkNotNull(plan(Bank.STARLING)) }
+        require(p.connection.identifiers && p.connection.account==account)
+        val active=checkNotNull(fresh(p,System.currentTimeMillis()))
+        banks.starlingDetails(active.connection)
+    }
+
+    fun upgradeStarling(link:Connection)=synchronized(gates.getValue(Bank.STARLING)) {
+        require(BuildConfig.DEMO && link.bank==Bank.STARLING && link.identifiers)
+        synchronized(lock) {
+            val p=checkNotNull(plan(Bank.STARLING))
+            require(p.connection.account==link.account)
+            check(prefs.edit().putString(link.bank.name,encodePlan(Plan(link,p.enabled,p.id))).commit())
+        }
+    }
+
     fun sync(bank:Bank,jobId:String?=null,banks:Banks=Banks(),now:()->Long=System::currentTimeMillis) {
+        if(!BuildConfig.DEMO) return
         synchronized(gates.getValue(bank)) {
             var p=synchronized(lock) {
                 val current=plan(bank) ?: return
@@ -180,17 +218,8 @@ internal class Local(private val ctx:Context) {
             }
             fun valid()=plan(bank)?.let { it.id==p.id && (jobId==null || it.enabled) }==true
             try {
-                if((bank==Bank.STARLING || bank==Bank.TRUELAYER) && now()+60000>=p.connection.expires) {
-                    val updated=authorize(Https.exchange(bank.prefix+"/refresh",mapOf("refresh" to p.connection.refresh)),bank)
-                        .select(p.connection.account)
-                    synchronized(lock) {
-                        val latest=plan(bank) ?: return
-                        if(latest.id!=p.id) return
-                        p=Plan(updated,latest.enabled,p.id)
-                        check(prefs.edit().putString(bank.name,encodePlan(p)).commit())
-                        if (!valid()) return
-                    }
-                }
+                p=fresh(p,now()) ?: return
+                if(!synchronized(lock) { valid() }) return
                 val obs=banks.fetch(p.connection,now)
                 synchronized(lock) { if(valid()) record(p,obs) }
             } catch(e:Exception) {
