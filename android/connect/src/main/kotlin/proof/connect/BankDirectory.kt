@@ -42,7 +42,7 @@ internal val indianBanks = mapOf(
 private val suggestions = mapOf(
     "IN" to indianBanks.values.toList(),
     "US" to listOf("Chase","Bank of America","Wells Fargo","Citibank","Capital One","U.S. Bank","PNC Bank","TD Bank","Truist"),
-    "GB" to listOf("Barclays","HSBC UK","Lloyds Bank","NatWest","Starling Bank","Monzo","Santander UK","Halifax","Nationwide"),
+    "GB" to listOf("Starling Bank","Barclays","HSBC UK","Lloyds Bank","NatWest","Monzo","Santander UK","Halifax","Nationwide"),
     "CA" to listOf("RBC Royal Bank","TD Canada Trust","Scotiabank","BMO","CIBC","National Bank","Desjardins"),
     "AU" to listOf("Commonwealth Bank","ANZ","NAB","Westpac","Macquarie Bank","Bendigo Bank"),
     "NZ" to listOf("ANZ","ASB","BNZ","Kiwibank","Westpac"),
@@ -143,7 +143,21 @@ internal fun bankChoices(region:String,query:String=""):List<String> {
     }
 }
 
-internal fun localProviders(region:String) = when(region) {
+internal const val PLAID_BANK = "Flexible Platypus Open Banking"
+internal const val MOCK_BANK = "Mock Bank"
+internal const val STARLING_BANK = "Starling Bank"
+
+internal fun directoryBanks(region:String,query:String,demo:Boolean=BuildConfig.DEMO):List<String> {
+    val names=bankChoices(region,query)
+    if(!demo || region!="GB") return names
+    val term=query.foldName()
+    val samples=buildList {
+        if("$PLAID_BANK Plaid".foldName().contains(term)) add(PLAID_BANK)
+        if("$MOCK_BANK TrueLayer".foldName().contains(term)) add(MOCK_BANK)
+    }
+    return names.toMutableList().apply { addAll(if(firstOrNull()==STARLING_BANK) 1 else 0,samples) }
+}
+internal fun localProviders(region:String, demo:Boolean=BuildConfig.DEMO) = if(!demo) emptyList() else when(region) {
     "GB" -> listOf(Bank.STARLING,Bank.TRUELAYER,Bank.PLAID)
     "AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IS","IE","IT","LV",
     "LI","LT","LU","MT","NL","NO","PL","PT","RO","SK","SI","ES","SE" -> listOf(Bank.BUNQ)

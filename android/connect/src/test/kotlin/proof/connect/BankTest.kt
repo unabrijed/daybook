@@ -9,8 +9,20 @@ class BankTest {
     private fun reply(s:String)=Reply(s.toByteArray())
     @Test fun selection() {
         assertTrue(localProviders("IN").isEmpty())
-        assertEquals(listOf(Bank.STARLING,Bank.TRUELAYER,Bank.PLAID),localProviders("GB"))
-        assertEquals(listOf(Bank.BUNQ),localProviders("NL"))
+        assertEquals(listOf(Bank.STARLING,Bank.TRUELAYER,Bank.PLAID),localProviders("GB",true))
+        assertEquals(listOf(Bank.BUNQ),localProviders("NL",true))
+        assertEquals(BuildConfig.DEMO,PLAID_BANK in directoryBanks("GB",""))
+        assertEquals(BuildConfig.DEMO,localProviders("GB").isNotEmpty())
+        assertEquals(listOf(PLAID_BANK),directoryBanks("GB","plaid",true))
+        assertTrue(directoryBanks("GB","plaid",false).isEmpty())
+        assertEquals(listOf(MOCK_BANK),directoryBanks("GB","truelayer",true))
+        assertTrue(directoryBanks("GB","mock",false).isEmpty())
+        assertTrue(STARLING_BANK in directoryBanks("GB","",false))
+        for(region in countries) {
+            assertTrue(localProviders(region,false).isEmpty())
+            assertEquals(bankChoices(region),directoryBanks(region,"",false))
+            assertTrue(directoryBanks(region,"",true).containsAll(bankChoices(region)))
+        }
     }
     @Test fun starling() {
         val id="11a2029a-71db-4f7e-96bd-ff9af76162d0"
