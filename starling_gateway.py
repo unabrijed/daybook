@@ -9,6 +9,7 @@ import urllib.parse as url
 from cryptography.fernet import Fernet, InvalidToken
 
 SCOPES = {"account-list:read", "balance:read"}
+IDENTIFIER_SCOPE = "account-identifier:read"
 KEY = re.compile(r"[a-zA-Z0-9_-]{43}")
 APPROVAL_SECONDS = 300
 
@@ -35,14 +36,17 @@ class Gateway:
         context = json.dumps(["daybook/mobile/v1",self.redirect,client,secret]).encode()
         self.tickets = Fernet(base64.urlsafe_b64encode(hashlib.sha256(context).digest()))
 
-    def start(self, challenge):
-        if not KEY.fullmatch(challenge):
+    def start(self, challenge, identifiers=False):
+        if not KEY.fullmatch(challenge) or (identifiers and self.scopes != SCOPES):
             raise ValueError()
         state = secrets.token_urlsafe(32)
-        ticket = self.tickets.encrypt(json.dumps([state,challenge]).encode()).decode()
+        scopes = self.scopes | {IDENTIFIER_SCOPE} if identifiers else self.scopes
+        # Keep the existing ticket format for balance-only clients.
+        claims = [state,challenge] + ([IDENTIFIER_SCOPE] if identifiers else [])
+        ticket = self.tickets.encrypt(json.dumps(claims).encode()).decode()
         params = dict(client_id=self.client, response_type="code", state=state,
                       code_challenge=challenge, code_challenge_method="S256",
-                      scope=" ".join(sorted(self.scopes)), redirect_uri=self.redirect, **self.extras)
+                      scope=" ".join(sorted(scopes)), redirect_uri=self.redirect, **self.extras)
         return {"url":self.authorization_url+"?" + url.urlencode(params, quote_via=url.quote),
                 "state":state, "ticket":ticket}
 
@@ -51,17 +55,24 @@ class Gateway:
                 or not re.fullmatch(r"[!-~]{1,4096}",code)):
             raise ValueError()
         try:
-            expected,challenge = json.loads(self.tickets.decrypt(ticket.encode(),ttl=APPROVAL_SECONDS))
+            expected,challenge,*extra = json.loads(self.tickets.decrypt(ticket.encode(),ttl=APPROVAL_SECONDS))
         except InvalidToken:
             raise PermissionError() from None
         if not (secrets.compare_digest(expected,state)
                 and secrets.compare_digest(challenge,challenge_for(verifier))):
             raise PermissionError()
         # The app consumes its pending request once. The issuer enforces single-use codes.
-        return self.tokens(grant_type="authorization_code", code=code, code_verifier=verifier,
-                           redirect_uri=self.redirect)
+        params=dict(grant_type="authorization_code", code=code, code_verifier=verifier,
+                    redirect_uri=self.redirect)
+        if extra:
+            if extra != [IDENTIFIER_SCOPE]:
+                raise PermissionError()
+            return self.tokens(identifiers=True,**params)
+        return self.tokens(**params)
 
-    def tokens(self, **params):
+    def tokens(self, *, identifiers=False, **params):
+        if identifiers and self.scopes != SCOPES:
+            raise ValueError()
         body = url.urlencode(dict(params,client_id=self.client,client_secret=self.secret))
         conn = http.client.HTTPSConnection(self.token_host,timeout=15)
         try:
@@ -81,7 +92,7 @@ class Gateway:
             granted=set(data.get("scope","").split())
             if granted and (not {"accounts","balance"} <= granted or not granted <= self.scopes):
                 raise PermissionError()
-        elif set(data["scope"].split()) != self.scopes:
+        elif set(data["scope"].split()) != (self.scopes | {IDENTIFIER_SCOPE} if identifiers else self.scopes):
             raise PermissionError()
         if data["token_type"].lower()!="bearer":
             raise PermissionError()
@@ -89,7 +100,10 @@ class Gateway:
             raise ValueError()
         if not all(isinstance(data[k],str) and data[k] for k in ("access_token","refresh_token")):
             raise ValueError()
-        return {k:data[k] for k in ("access_token","refresh_token","expires_in")}
+        result={k:data[k] for k in ("access_token","refresh_token","expires_in")}
+        if identifiers:
+            result["identifiers"]=True
+        return result
 
 class TrueLayer(Gateway):
     authorization_url = "https://auth.truelayer-sandbox.com/"

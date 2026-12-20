@@ -121,12 +121,18 @@ def endpoint(env):
         if path=="/start":
             if args.get("flow")!="android-v1":
                 return 426,{"error":"update_android_pilot"}
-            return 200,provider.start(args["challenge"])
+            if args.keys()-{"challenge","flow","identifiers"} or args.get("identifiers","no") not in ("yes","no"):
+                return 400,{}
+            return 200,provider.start(args["challenge"],identifiers=args.get("identifiers")=="yes")
         if path=="/finish":
+            if set(args)!={"state","verifier","ticket","code"}:
+                return 400,{}
             return 200,provider.finish(args["state"],args["verifier"],args["ticket"],args["code"])
-        if not 1<=len(args["refresh"])<=8192:
+        if (args.keys()-{"refresh","identifiers"} or args.get("identifiers","no") not in ("yes","no")
+                or not 1<=len(args["refresh"])<=8192):
             raise ValueError()
-        return 200,provider.tokens(grant_type="refresh_token",refresh_token=args["refresh"])
+        return 200,provider.tokens(identifiers=args.get("identifiers")=="yes",
+                                   grant_type="refresh_token",refresh_token=args["refresh"])
     except OverflowError:
         return 429,{}
     except PermissionError:
