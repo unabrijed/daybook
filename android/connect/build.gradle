@@ -12,11 +12,26 @@ android {
         applicationId 'org.balanceproof.connect'
         minSdk 30
         targetSdk 36
-        buildConfigField 'String', 'GATEWAY', '"'+gatewayHost+'"'
-        manifestPlaceholders = [callbackHost: gatewayHost ?: 'disabled.invalid']
-        versionCode 8
-        versionName '0.8-pilot'
+        versionCode 9
+        versionName '0.9'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    flavorDimensions += 'environment'
+    productFlavors {
+        demo {
+            dimension 'environment'
+            versionNameSuffix '-demo'
+            buildConfigField 'boolean', 'DEMO', 'true'
+            buildConfigField 'String', 'GATEWAY', '"'+gatewayHost+'"'
+            manifestPlaceholders = [callbackHost: gatewayHost ?: 'disabled.invalid', appName: 'DayBook Demo']
+        }
+        prod {
+            dimension 'environment'
+            applicationId 'org.balanceproof.daybook'
+            buildConfigField 'boolean', 'DEMO', 'false'
+            buildConfigField 'String', 'GATEWAY', '""'
+            manifestPlaceholders = [appName: 'DayBook']
+        }
     }
     // Local debug signing identity. Keep the installable pilot non-debuggable.
     buildTypes { release { signingConfig signingConfigs.debug } }
