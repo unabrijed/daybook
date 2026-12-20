@@ -1,6 +1,6 @@
 # DayBook
 
-DayBook is an Android balance journal. This repository contains the [Android pilot](android/README.md), its interactive browser preview and the sandbox service. The preview uses fictional balances. The phone keeps its own encrypted log.
+DayBook is an Android balance journal. This repository contains the [Android pilot](android/README.md), its interactive browser preview and the sandbox service. The preview uses fictional balances. The phone keeps its own encrypted log. The Android `prod` flavor is offline and uses its own storage. The gateway and automatic test connections apply only to `demo`.
 
 [Open the interactive preview](https://daybook-lake-zeta.vercel.app/) · [Check the deployed revision](https://daybook-lake-zeta.vercel.app/health)
 
@@ -31,6 +31,8 @@ The profile, manual bank details and balance history stay on the phone. The Andr
 * **SimpleFIN and bunq** communicate directly with the Android app.
 
 If an HTTPS callback opens in the browser, the fallback page offers **Open DayBook**. This request includes the provider’s code or denial and state in its URL. The page removes the query from the current history entry. Browser, hosting and provider logs have separate retention policies. Avoid recording request URLs or bodies. These test flows do not certify account ownership or a real balance.
+
+Demo 0.9 offers optional Starling account matching and detail display. Enable `account-identifier:read` on the Starling sandbox app for this feature. The phone sends only a consent flag to request this extra scope, then queries Starling directly for identifiers. See [Android setup](android/README.md#app-links).
 
 Use Android pilot 0.8 or newer to start a browser approval. Earlier releases can still refresh existing connections. No migration is needed for local records.
 
