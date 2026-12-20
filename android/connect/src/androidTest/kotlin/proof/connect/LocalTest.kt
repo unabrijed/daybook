@@ -6,7 +6,55 @@ import org.junit.Test
 import android.os.Build
 
 class LocalTest {
+    @Test fun productionRejectsSandboxEnrollment() {
+        if(BuildConfig.DEMO || InstrumentationRegistry.getArguments().getString("newTrial")!="yes") return
+        check(Build.MODEL.contains("sdk") || Build.FINGERPRINT.startsWith("google/sdk"))
+        val local=Local(InstrumentationRegistry.getInstrumentation().targetContext)
+        check(!local.exists())
+        try {
+            local.profile("SampleUser","IN")
+            assertTrue(runCatching { local.connect(Connection(Bank.DEMO,account="sample"),false) }.isFailure)
+            assertTrue(local.dashboard().summaries.isEmpty())
+        } finally { local.erase() }
+    }
+    @Test fun starlingReapprovalKeepsHistoryAndSelection() {
+        if(!BuildConfig.DEMO || InstrumentationRegistry.getArguments().getString("newTrial")!="yes") return
+        check(Build.MODEL.contains("sdk") || Build.FINGERPRINT.startsWith("google/sdk"))
+        val ctx=InstrumentationRegistry.getInstrumentation().targetContext
+        val local=Local(ctx)
+        check(!local.exists())
+        val id="11a2029a-71db-4f7e-96bd-ff9af76162d0"
+        val link=Connection(Bank.STARLING,"original",account=id,expires=Long.MAX_VALUE)
+        val approved=Connection(Bank.STARLING,"updated-test",account=id,expires=Long.MAX_VALUE,identifiers=true)
+        val banks=Banks(Transport { _,path,headers,_ ->
+            Reply(when(path) {
+                "/api/v2/accounts/$id/balance" -> """{"clearedBalance":{"minorUnits":750,"currency":"GBP"},"effectiveBalance":{"minorUnits":100,"currency":"GBP"}}"""
+                "/api/v2/accounts/$id/identifiers" -> {
+                    assertEquals("Bearer updated-test",headers["Authorization"])
+                    """{"accountIdentifier":"00123456","bankIdentifier":"001122"}"""
+                }
+                else -> error("Unexpected path")
+            }.toByteArray())
+        })
+        try {
+            local.profile("SampleUser","GB")
+            local.connect(link,false,banks)
+            assertTrue(runCatching { local.starlingDetails(id,banks) }.isFailure)
+            assertTrue(runCatching { local.upgradeStarling(approved.select("different")) }.isFailure)
+            local.upgradeStarling(approved)
+            val restored=Local(ctx)
+            val summary=restored.dashboard().summaries.single()
+            assertEquals("7.50",summary.rows.single().reading.amount())
+            assertTrue(summary.identifiers)
+            assertFalse(summary.active)
+            val before=ctx.getSharedPreferences("connect",0).all
+            assertEquals("00123456",restored.starlingDetails(id,banks)?.number)
+            assertEquals(before,ctx.getSharedPreferences("connect",0).all)
+        } finally { local.erase() }
+    }
+
     @Test fun sandboxHistoryWithFixtures() {
+        if(!BuildConfig.DEMO) return
         if(InstrumentationRegistry.getArguments().getString("newTrial")!="yes") return
         check(Build.MODEL.contains("sdk") || Build.FINGERPRINT.startsWith("google/sdk"))
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
@@ -43,6 +91,7 @@ class LocalTest {
 
 
     @Test fun simpleFinNextDay() {
+        if(!BuildConfig.DEMO) return
         val args=InstrumentationRegistry.getArguments()
         if(args.getString("newTrial")!="yes" || args.getString("simpleFinOnline")!="yes") return
         check(Build.MODEL.contains("sdk") || Build.FINGERPRINT.startsWith("google/sdk"))
@@ -72,6 +121,7 @@ class LocalTest {
     }
 
     @Test fun storageAndDaily() {
+        if(!BuildConfig.DEMO) return
         if(InstrumentationRegistry.getArguments().getString("newTrial")!="yes") return
         check(Build.MODEL.contains("sdk") || Build.FINGERPRINT.startsWith("google/sdk"))
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
