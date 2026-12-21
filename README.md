@@ -1,8 +1,17 @@
-# DayBook
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="landing/src/brand/hardbound-reverse.png">
+  <img src="landing/src/brand/hardbound.png" alt="Hardbound" width="236">
+</picture>
 
-DayBook is an Android balance journal. This repository contains the [Android pilot](android/README.md), its interactive browser preview and the sandbox service. The preview uses fictional balances. The phone keeps its own encrypted log. The Android `prod` flavor is offline and uses its own storage. The gateway and automatic test connections apply only to `demo`.
+**Built for blackouts.** Save your bank balance by hand and read the last entry on your Android phone when your bank’s app is down.
+
+This repository contains the [Android pilot](android/README.md), its interactive browser preview and the sandbox service. The preview uses fictional balances. The phone keeps its own encrypted log. The Android `prod` flavor is offline and uses its own storage. The gateway and automatic test connections apply only to `demo`.
 
 [Open the interactive preview](https://daybook-lake-zeta.vercel.app/) · [Check the deployed revision](https://daybook-lake-zeta.vercel.app/health)
+
+## Public website
+
+The [Hardbound landing page](landing/README.md) is an independent static project. The repository root deploys the test service. Keep provider settings and callbacks on that service.
 
 ## Deployment
 
@@ -26,11 +35,11 @@ Open http://127.0.0.1:8000 to explore the fictional sample history. Use the loca
 
 The profile, manual bank details and balance history stay on the phone. The Android pilot can run a manual log or the offline demo without a backend.
 
-* **Starling and TrueLayer** return to the phone via HTTPS App Links. The phone holds the pending request in memory for five minutes. DayBook’s gateway validates the request, exchanges the code and refreshes tokens. It saves no pending approvals or tokens. The phone fetches balances directly from the provider.
+* **Starling and TrueLayer** return to the phone via HTTPS App Links. The phone holds the pending request in memory for five minutes. Hardbound’s gateway validates the request, exchanges the code and refreshes tokens. It saves no pending approvals or tokens. The phone fetches balances directly from the provider.
 * **Plaid Sandbox** sends simulated balances through the gateway. The phone stores an encrypted connection handle.
 * **SimpleFIN and bunq** communicate directly with the Android app.
 
-If an HTTPS callback opens in the browser, the fallback page offers **Open DayBook**. This request includes the provider’s code or denial and state in its URL. The page removes the query from the current history entry. Browser, hosting and provider logs have separate retention policies. Avoid recording request URLs or bodies. These test flows do not certify account ownership or a real balance.
+If an HTTPS callback opens in the browser, the fallback page offers **Open Hardbound**. This request includes the provider’s code or denial and state in its URL. The page removes the query from the current history entry. Browser, hosting and provider logs have separate retention policies. Avoid recording request URLs or bodies. These test flows do not certify account ownership or a real balance.
 
 Demo 0.9 offers optional Starling account matching and detail display. Enable `account-identifier:read` on the Starling sandbox app for this feature. The phone sends only a consent flag to request this extra scope, then queries Starling directly for identifiers. See [Android setup](android/README.md#app-links).
 

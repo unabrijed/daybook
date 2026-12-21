@@ -1,15 +1,19 @@
-# DayBook Android pilot
+# Hardbound Android pilot
 
 Use fictional test data during pilot testing. Both APKs are locally signed for testing. Select the environment at build time. There is no runtime switch.
 
 | Environment | App | Package | Bank access |
 | --- | --- | --- | --- |
-| `demo` | DayBook Demo | `org.balanceproof.connect` | Real bank directory plus clearly marked test connections. Upgrades existing pilot installs signed with the same key. |
-| `prod` | DayBook | `org.balanceproof.daybook` | Real bank directory and offline manual logs only. Separate app storage, no internet permission or OAuth callback. |
+| `demo` | Hardbound Demo | `org.balanceproof.connect` | Real bank directory plus clearly marked test connections. Upgrades existing pilot installs signed with the same key. |
+| `prod` | Hardbound | `org.balanceproof.daybook` | Real bank directory and offline manual logs only. Separate app storage, no internet permission or OAuth callback. |
 
 The country picker, directory and [bank icons](LOGOS.md) are local. No provider is called while browsing. The directory is a shortlist. You can still enter a bank manually in any country.
 
 The pilot runs on Android 11 or newer with a screen lock enabled. It stores the profile and up to 30 daily readings per log on the device. Removing the app erases the local history.
+
+## Store listing draft
+
+The [English listing and artwork](fastlane/metadata/android/en-US/) describe the offline app. They are for review before publication. The demo has separate permissions and capabilities.
 
 ## Build and test
 
@@ -31,9 +35,9 @@ The release variant uses the local debug signing identity for pilot testing. Kee
 
 Register `https://HOST/callback` for Starling and `https://HOST/truelayer/callback` for TrueLayer. Supply the same host to Gradle and the gateway. The service exposes `starling_site/assetlinks.json` at `/.well-known/assetlinks.json`. This file contains the SHA-256 signing certificate fingerprint of the distributed pilot. For your own deployment, replace the fingerprint with the one from `apksigner verify --print-certs` on your APK. Never upload a signing key. Use a dedicated release identity before distributing a production build.
 
-In Demo choose **United Kingdom → Starling Bank**. Leave the reference blank for all authorized GBP accounts or enter a sandbox account UUID. Matching an eight-digit number requires enabling **Number and sort code**. Select **Request connection** to approve in the browser. The number is never an authorization credential. For TrueLayer choose **Mock Bank**. If Android does not open the app directly, use **Open DayBook** in Chrome on the same phone. Unlock the app and tap **Finish connecting**. Start over if the app is recreated, the request is cancelled, or five minutes elapse. A browser denial never initiates a token exchange.
+In Demo choose **United Kingdom → Starling Bank**. Leave the reference blank for all authorized GBP accounts or enter a sandbox account UUID. Matching an eight-digit number requires enabling **Number and sort code**. Select **Request connection** to approve in the browser. The number is never an authorization credential. For TrueLayer choose **Mock Bank**. If Android does not open the app directly, use **Open Hardbound** in Chrome on the same phone. Unlock the app and tap **Finish connecting**. Start over if the app is recreated, the request is cancelled, or five minutes elapse. A browser denial never initiates a token exchange.
 
-Starling requests `account-list:read` and `balance:read` by default. Enable `account-identifier:read` on the sandbox application to support the optional details switch. **Show details** reads directly from Starling after consent. History can request additional consent for the same account without replacing the log. The gateway receives a consent flag. Matching uses only approved accounts on the phone. DayBook retains the account UUID with the encrypted connection but does not save the matching input, full account number or sort code from this lookup.
+Starling requests `account-list:read` and `balance:read` by default. Enable `account-identifier:read` on the sandbox application to support the optional details switch. **Show details** reads directly from Starling after consent. History can request additional consent for the same account without replacing the log. The gateway receives a consent flag. Matching uses only approved accounts on the phone. Hardbound retains the account UUID with the encrypted connection but does not save the matching input, full account number or sort code from this lookup.
 
 ## Try a local log
 
@@ -49,4 +53,4 @@ In Demo, for simulated automatic readings, open **Test connections → Practice 
 
 The unit tests use fixtures. The optional instrumented storage tests require a fresh, disposable emulator and the `newTrial=yes` instrumentation argument. They create and erase a test profile.
 
-The UI smoke test in `tools/connect-smoke.py` expects a dedicated fresh AVD named `AlertsTrial` under `android/.local/avd`, running on port 5584 with DayBook installed. Build Demo with a sandbox host to exercise the request form. Run `python3 tools/connect-smoke.py` for Demo or `DAYBOOK_ENV=prod python3 tools/connect-smoke.py` for Production from this directory. It sets a temporary emulator PIN, exercises the country picker, manual logging and offline demo, deletes the test profile and clears the PIN. Never run it on a personal device.
+The UI smoke test in `tools/connect-smoke.py` expects a dedicated fresh AVD named `AlertsTrial` under `android/.local/avd`, running on port 5584 with Hardbound installed. Build Demo with a sandbox host to exercise the request form. Run `python3 tools/connect-smoke.py` for Demo or `DAYBOOK_ENV=prod python3 tools/connect-smoke.py` for Production from this directory. It sets a temporary emulator PIN, exercises the country picker, manual logging and offline demo, deletes the test profile and clears the PIN. Never run it on a personal device.
