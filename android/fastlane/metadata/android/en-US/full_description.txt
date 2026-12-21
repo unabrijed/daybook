@@ -1,0 +1,9 @@
+Built for blackouts.
+
+When your bank’s app is down, open Hardbound to see the last balance you recorded and when you saved it. Your current balance may have changed since then.
+
+Choose a bank or enter its name, then type in your balance. Each log keeps your last 30 recorded days. Skipped days stay blank. If you enter another amount on the same UTC day, it replaces that day’s earlier entry.
+
+Hardbound works offline without a bank login or internet permission. Your profile and journal are encrypted on your phone. There is no cloud backup. Uninstalling Hardbound erases your entries.
+
+The private Android pilot requires Android 11 or later and a screen lock. Use fictional details and balances during testing.
