@@ -23,14 +23,14 @@ android {
             versionNameSuffix '-demo'
             buildConfigField 'boolean', 'DEMO', 'true'
             buildConfigField 'String', 'GATEWAY', '"'+gatewayHost+'"'
-            manifestPlaceholders = [callbackHost: gatewayHost ?: 'disabled.invalid', appName: 'DayBook Demo']
+            manifestPlaceholders = [callbackHost: gatewayHost ?: 'disabled.invalid', appName: 'Hardbound Demo']
         }
         prod {
             dimension 'environment'
             applicationId 'org.balanceproof.daybook'
             buildConfigField 'boolean', 'DEMO', 'false'
             buildConfigField 'String', 'GATEWAY', '""'
-            manifestPlaceholders = [appName: 'DayBook']
+            manifestPlaceholders = [appName: 'Hardbound']
         }
     }
     // Local debug signing identity. Keep the installable pilot non-debuggable.
