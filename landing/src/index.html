@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta name="application-name" content="Hardbound">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="robots" content="{{robots}}">
+  <meta name="referrer" content="no-referrer">
+  <link rel="canonical" href="{{home}}">
+  <link rel="icon" type="image/png" sizes="48x48" href="brand/favicon-48.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="mark.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="brand/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Hardbound">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:url" content="{{home}}">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:image" content="{{social}}">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Hardbound — Built for blackouts. Offline balance journal for Android.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{title}}">
+  <meta name="twitter:description" content="{{description}}">
+  <meta name="twitter:image" content="{{social}}">
+  <meta name="twitter:image:alt" content="Hardbound — Built for blackouts. Offline balance journal for Android.">
+  <script type="application/ld+json">{{schema}}</script>
+  <link rel="stylesheet" href="style.css">
+  <script src="preview.js" defer></script>
+</head>
+<body id="top">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="android-icon" viewBox="0 0 24 24">
+      <path d="m6 4 2 3m10-3-2 3" stroke-width="1.6"/>
+      <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M1 17a11 11 0 0 1 22 0zM6.5 12a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 0 0-2.2 0m9 0a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 0 0-2.2 0"/>
+    </symbol>
+  </svg>
+  <header class="wrap">
+    <a class="brand" href="#top"><img src="brand/hardbound.svg" width="164" height="32" alt="Hardbound"></a>
+    <button class="pill pilot" aria-haspopup="dialog" data-pilot>
+      <svg aria-hidden="true"><use href="#android-icon"/></svg>Android pilot
+    </button>
+    <button class="toggle" aria-controls="menu" aria-expanded="false" aria-label="Menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h20M2 16h20"/></svg>
+    </button>
+    <nav id="menu" aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="intro">
+      <svg class="waves" aria-hidden="true" viewBox="0 0 1440 700" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="ink">
+            <stop stop-color="#aaa"/><stop offset=".25" stop-color="#ddd"/>
+            <stop offset=".62" stop-color="#939393"/><stop offset="1" stop-color="#aaa"/>
+          </linearGradient>
+        </defs>
+        <g stroke="url(#ink)"></g>
+      </svg>
+      <div class="wrap stage">
+        <div class="copy">
+          <h1 id="intro">Built for <br><em>blackouts.</em></h1>
+          <p>Hardbound is an offline balance journal for Android. Record your balance by hand and read your last entry even when your bank’s app is down.</p>
+          <div class="actions">
+            <a class="pill primary" href="{{demo}}/">Try the demo <svg aria-hidden="true"><use href="#external"/></svg></a>
+            <a class="learn" href="#how">How it works <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7"/></svg></a>
+          </div>
+        </div>
+        <div class="device" data-nosnippet role="group" aria-label="Interactive preview with fictional balances">
+          <div class="screen">
+            <div class="status" aria-hidden="true">
+              <b>9:41</b><i></i>
+              <svg viewBox="0 0 52 14" stroke="none" fill="currentColor">
+                <path d="M0 4Q7-2 14 4L7 12zM17 12 29 1v11zM38 1h4v2h2v10h-8V3h2z"/>
+              </svg>
+            </div>
+            <div class="app-bar">
+              <span class="brand"><img src="mark.svg" width="22" height="22" alt="">Hardbound</span>
+              <button id="visibility" aria-label="Hide balances">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12Q12-5 23 12 12 29 1 12Z"/><circle cx="12" cy="12" r="3.6"/><path class="slash" d="M2 2 22 22"/></svg>
+              </button>
+            </div>
+            <div class="balance">
+              <span>Everyday account</span>
+              <strong class="value">£4,862<span>.40</span></strong>
+              <div aria-live="polite"><span id="change" class="value">↗ £814.20</span> <span id="period">in 30 days</span></div>
+            </div>
+            <svg class="chart" viewBox="0 0 264 107" aria-hidden="true">
+              <defs>
+                <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+                  <stop stop-opacity=".15"/><stop offset="1" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M4 9h256M4 51h256M4 93h256" stroke="#ddd" stroke-width="1" stroke-dasharray="2 4"/>
+              <path id="area" stroke="none" fill="url(#shade)"/>
+              <path id="line" stroke-width="2.25"/>
+              <circle id="end" fill="currentColor" stroke="white" stroke-width="2" r="4.6"/>
+            </svg>
+            <div class="ranges" role="group" aria-label="Sample chart range">
+              <button aria-pressed="false" data-days="7">7D</button>
+              <button aria-pressed="false" data-days="14">14D</button>
+              <button aria-pressed="true" data-days="30">30D</button>
+            </div>
+            <div class="recent">Recent entries</div>
+            <dl>
+              <div><dt>Today</dt><dd class="value">£4,862.40</dd></div>
+              <div><dt>Yesterday</dt><dd class="value">£4,750.10</dd></div>
+              <div><dt>2 days ago</dt><dd class="value">£4,794.30</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap steps" id="how" aria-label="How it works">
+      <article>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="22" rx="4"/><path d="M10 3v6m12-6v6M4 13h24m-17 7 3 3 6-6"/></svg>
+        <h2>One entry a day</h2>
+        <p>Choose a bank and enter your balance. A second entry on the same UTC day replaces the first.</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4v21q0 3 3 3h21M9 20l6-7 5 4 8-10m-7 0h7v7"/></svg>
+        <h2>30 days of history</h2>
+        <p>Look back through your last 30 recorded days to see when your balance went up or down.</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="13" width="20" height="16" rx="4"/><path d="M10 13V9a6 6 0 0 1 12 0v4m-6 7v3"/><circle cx="16" cy="20" r="1"/></svg>
+        <h2>Private by design</h2>
+        <p>Hardbound encrypts your journal on your phone. The offline Android app needs no internet access.</p>
+      </article>
+    </section>
+
+    <section class="wrap faq" id="faq">
+      <h2>Hardbound FAQ</h2>
+      <div>
+        {{faq}}
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#top"><img src="mark.svg" width="26" height="26" alt="">Hardbound</a>
+    <a href="{{demo}}/terms">Pilot terms <svg aria-hidden="true"><use href="#external"/></svg></a>
+  </footer>
+  <dialog aria-labelledby="pilot-title">
+    <form method="dialog"><button aria-label="Close guide" autofocus>×</button></form>
+    <h2 id="pilot-title">Android pilot</h2>
+    <p>Hardbound is currently distributed privately. If you’ve received the pilot app, use a phone with Android 11 or later and a screen lock.</p>
+    <ol>
+      <li>Open Hardbound, confirm your country and create a local profile.</li>
+      <li>Choose a bank or select <b>Other bank</b>. Use fictional details for testing.</li>
+      <li>Save the bank and tap <b>Add balance</b> to record your first entry.</li>
+    </ol>
+    <a class="pill primary" href="{{demo}}/">Try the browser demo <svg aria-hidden="true"><use href="#external"/></svg></a>
+  </dialog>
+</body>
+</html>
