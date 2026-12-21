@@ -11,6 +11,7 @@ def visit(path, data=None, query=""):
     info=[]
     response=b"".join(site.application(env,lambda code,headers: info.extend([int(code[:3]),dict(headers)])))
     assert info[1]["Cache-Control"]=="no-store"
+    assert info[1]["X-Robots-Tag"]=="noindex, nofollow"
     return info[0],response
 
 class WebTest(unittest.TestCase):
@@ -62,7 +63,7 @@ class WebTest(unittest.TestCase):
             self.assertEqual(visit("/finish",payload)[0],400)
             status,page=visit("/callback",query="state="+state+"&code=synthetic-only")
             self.assertEqual(status,200)
-            self.assertIn(b"Open DayBook",page)
+            self.assertIn(b"Open Hardbound",page)
             for value in ("synthetic-only","fake-secret",state,result["ticket"]):
                 self.assertNotIn(value.encode(),page)
             for invalid in ("state=bad&code=fake","state="+state+"&code=x&code=y",

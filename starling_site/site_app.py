@@ -31,10 +31,10 @@ digest=script_hash(script)
 return_digest=script_hash(return_script)
 calls=deque()
 pages={
-    "/": ("Your balance, day by day.", "See how a bank balance changes over time. Try the Android pilot with simulated accounts, then review the history on your phone.", "Balance preview"),
+    "/": ("Hardbound balance demo", "Explore 30 days of fictional balances in the Hardbound browser demo. Your Android journal stays on your phone.", "Balance preview"),
     "/privacy": ("Your log stays on your phone.", "This sandbox uses simulated bank accounts. Do not use real account details or credentials here.", "Privacy"),
     "/terms": ("For testing only.", "Use fictional accounts and test balances. This independent pilot offers no payments, financial advice or guarantee of a balance.", "Pilot terms"),
-    "ok": ("Return to DayBook", "Open the app on this phone and unlock it to finish. If the button does not open DayBook, check that you have the latest pilot installed.", "Bank connection"),
+    "ok": ("Return to Hardbound", "Open the app on this phone and unlock it to finish. If the button does not open Hardbound, check that you have the latest pilot installed.", "Bank connection"),
     "error": ("Connection incomplete.", "Return to the Android app to restart the connection. This can happen when approval is declined or the request expires.", "Bank connection"),
     "waiting": ("Setup in progress.", "The UK bank connection is not enabled yet. Try the SimpleFIN sample account or the offline demo in the Android app.", "Bank connection"),
 }
@@ -42,7 +42,7 @@ def render(key):
     heading,description,tag=pages[key]
     show="home" if key=="/" else "privacy" if key=="/privacy" else "terms" if key=="/terms" else "result"
     return template.replace("@@PAGE@@",show).replace("@@TITLE@@",heading).replace("@@TAG@@",tag).replace(
-        "@@COPY@@",description).replace("@@BRAND@@",html.escape(os.environ.get("PILOT_NAME") or "DayBook")).replace(
+        "@@COPY@@",html.escape(description)).replace("@@BRAND@@",html.escape(os.environ.get("PILOT_NAME") or "Hardbound")).replace(
         "@@HIDE@@","hidden" if key=="/" else "").replace(
         "@@PLAID@@","Configured" if plaid else "Setup pending").replace(
         "@@TRUE@@","Configured" if truelayer else "Access pending").replace(
@@ -154,10 +154,10 @@ def application(env, start_response):
     headers=[
         ("Content-Type","text/html; charset=utf-8" if page else "application/json"),
         ("Content-Length",str(len(body))),
-        ("Cache-Control","no-store"),
+        ("Cache-Control","no-store"),("X-Robots-Tag","noindex, nofollow"),
         ("X-Content-Type-Options","nosniff"),("Referrer-Policy","no-referrer"),
         ("Permissions-Policy","camera=(), microphone=(), geolocation=()"),
-        ("Content-Security-Policy","default-src 'none'; script-src 'sha256-"+allowed_script+"'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
+        ("Content-Security-Policy","default-src 'none'; script-src 'sha256-"+allowed_script+"'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
     ]
     start_response(str(code)+" "+HTTPStatus(code).phrase,headers)
     return [b"" if env["REQUEST_METHOD"]=="HEAD" else body]
