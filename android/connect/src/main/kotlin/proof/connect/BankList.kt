@@ -37,8 +37,8 @@ internal fun Modifier.enterDirectory(enabled:Boolean=true):Modifier {
 internal fun BankLogo(region:String,name:String) {
     val logo=bankLogo(region,name)
     val tile=RoundedCornerShape(12.dp)
-    Box(Modifier.size(42.dp).clip(tile).background(if(logo==null) Color(0xffE6EFE5) else Color.White)
-        .border(1.dp,Color(0xffE7EBE5),tile),contentAlignment=Alignment.Center) {
+    Box(Modifier.size(42.dp).clip(tile).background(if(logo==null) Color(0xffEEEEEE) else Color.White)
+        .border(1.dp,Color(0xffEAEAEA),tile),contentAlignment=Alignment.Center) {
         if(logo!=null) Image(painterResource(logo),null,Modifier.size(30.dp))
         else {
             val initials=name.split(' ').filterNot { it=="of" }.mapNotNull { it.firstOrNull() }
@@ -98,9 +98,9 @@ internal fun BankList(
                         Text(name,fontWeight=FontWeight.Medium,fontSize=16.sp,lineHeight=21.sp)
                         if(caption!=null) Text(caption,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
                     }
-                    Text("›",color=Color(0xff688079),fontSize=22.sp)
+                    Text("›",color=Color(0xff6A6A6A),fontSize=22.sp)
                 }
-                if(!last) HorizontalDivider(Modifier.padding(start=69.dp,end=14.dp),color=Color(0xffEDF0EA))
+                if(!last) HorizontalDivider(Modifier.padding(start=69.dp,end=14.dp),color=Color(0xffEEEEEE))
             }
         }
         item("other") {

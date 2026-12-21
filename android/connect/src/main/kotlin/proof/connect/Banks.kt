@@ -95,7 +95,7 @@ internal object Https : Transport {
             c.useCaches=false
             c.setRequestProperty("Accept","application/json")
             c.setRequestProperty("Accept-Encoding","identity")
-            c.setRequestProperty("User-Agent","DayBook-Sandbox/0.3")
+            c.setRequestProperty("User-Agent","Hardbound-Sandbox/0.3")
             headers.forEach { (k,v)-> c.setRequestProperty(k,v) }
             if (body!=null) {
                 c.requestMethod="POST"
@@ -107,7 +107,7 @@ internal object Https : Transport {
             val status=c.responseCode
             if (status==503 && path.endsWith("/start")) throw Problem("This sandbox is awaiting setup. Try SimpleFIN or the offline demo.")
             if (status==502 && path.startsWith("/plaid/")) throw Problem("Plaid could not return a sample balance. Try again later.",true)
-            if (status==426) throw Problem("Update the DayBook pilot to start a new approval.")
+            if (status==426) throw Problem("Update the Hardbound pilot to start a new approval.")
             if (status !in 200..201) {
                 val hint=when {
                     status in 300..399 -> "The sandbox redirected the request. Stopped for safety."

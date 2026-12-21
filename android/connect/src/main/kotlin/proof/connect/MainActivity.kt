@@ -41,10 +41,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val ink=Color(0xff0E3B32)
-private val lime=Color(0xffC8F9AA)
-private val paper=Color(0xffF6F7F2)
-private val muted=Color(0xff4D6661)
+private val ink=Color(0xff101010)
+private val highlight=Color(0xffF2F2F2)
+private val paper=Color(0xffFAFAFA)
+private val muted=Color(0xff595959)
 private val shape=RoundedCornerShape(20.dp)
 private val stamp=DateTimeFormatter.ofPattern("dd MMM yyyy  ·  HH:mm",Locale.ENGLISH).withZone(ZoneId.systemDefault())
 private enum class Page { WELCOME, LOCKED, HOME, CHOOSE, DETAILS, DEMOS, MANUAL, APPROVE, ACCOUNTS, HISTORY, SETTINGS }
@@ -83,7 +83,9 @@ class MainActivity : ComponentActivity() {
         if(!local.exists()) page=Page.WELCOME
         setContent {
             MaterialTheme(colorScheme=lightColorScheme(primary=ink,onPrimary=Color.White,background=paper,
-                onBackground=ink,surface=paper,onSurface=ink,secondaryContainer=lime)) { Screen() }
+                onBackground=ink,surface=paper,onSurface=ink,secondaryContainer=highlight,secondary=ink,primaryContainer=highlight,
+                onPrimaryContainer=ink,onSecondaryContainer=ink,surfaceTint=ink,
+                surfaceVariant=highlight,onSurfaceVariant=muted,outline=muted)) { Screen() }
         }
     }
     override fun onNewIntent(intent:Intent) {
@@ -154,7 +156,7 @@ class MainActivity : ComponentActivity() {
         }
         val signal=CancellationSignal()
         auth=signal
-        BiometricPrompt.Builder(this).setTitle(if(create) "Protect your profile" else "Unlock DayBook")
+        BiometricPrompt.Builder(this).setTitle(if(create) "Protect your profile" else "Unlock Hardbound")
             .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL).build()
             .authenticate(signal,mainExecutor,object:BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult) {
@@ -255,7 +257,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun action(label:String,primary:Boolean=true,ok:Boolean=true,onClick:()->Unit) {
-        val colors=if(primary) ButtonDefaults.buttonColors(ink,Color.White) else ButtonDefaults.buttonColors(Color(0xffE3EFD9),ink)
+        val colors=if(primary) ButtonDefaults.buttonColors(ink,Color.White) else ButtonDefaults.buttonColors(Color(0xffEAEAEA),ink)
         Button(onClick,Modifier.fillMaxWidth().heightIn(min=52.dp),enabled=ok&&!busy,
             shape=RoundedCornerShape(16.dp),colors=colors) { Text(label,fontSize=16.sp) }
     }
@@ -279,11 +281,12 @@ class MainActivity : ComponentActivity() {
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Image(androidx.compose.ui.res.painterResource(R.drawable.connect_icon),null,Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)))
                         Spacer(Modifier.width(10.dp))
-                        Text("DayBook",Modifier,fontWeight=FontWeight.Bold,fontFamily=FontFamily.Serif,fontSize=24.sp,letterSpacing=(-0.8).sp)
-                        if(BuildConfig.DEMO) Text("DEMO",Modifier.padding(start=8.dp)
-                            .background(lime,RoundedCornerShape(6.dp)).padding(horizontal=6.dp,vertical=3.dp),
-                            fontSize=11.sp,lineHeight=14.sp,fontWeight=FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
+                        Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically) {
+                            Text("Hardbound",Modifier.weight(1f,fill=false),fontWeight=FontWeight.Bold,fontFamily=FontFamily.SansSerif,fontSize=20.sp,letterSpacing=(-0.7).sp)
+                            if(BuildConfig.DEMO) Text("DEMO",Modifier.padding(start=8.dp)
+                                .background(highlight,RoundedCornerShape(6.dp)).padding(horizontal=6.dp,vertical=3.dp),
+                                fontSize=11.sp,lineHeight=14.sp,fontWeight=FontWeight.Bold)
+                        }
                         if(!atRoot) TextButton(::back,enabled=!busy) { Text("Back") }
                         if(page==Page.HOME) TextButton({
                             region=dashboard!!.profile.region
@@ -291,7 +294,7 @@ class MainActivity : ComponentActivity() {
                             go(Page.SETTINGS)
                         },enabled=!busy) { Text("Profile") }
                     }
-                    HorizontalDivider(color=Color(0xffDBE4D9))
+                    HorizontalDivider(color=Color(0xffDEDEDE))
                     if(busy) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         note("Checking your request…")
@@ -485,7 +488,7 @@ class MainActivity : ComponentActivity() {
                 Switch(daily,{daily=it},enabled=!busy)
             }
         }
-        note("DayBook keeps the connection and 30 days of balances on this phone. Its server exchanges and renews access. Account numbers and sort codes aren’t saved.")
+        note("Hardbound keeps the connection and 30 days of balances on this phone. Its server exchanges and renews access. Account numbers and sort codes aren’t saved.")
         if(BuildConfig.GATEWAY.isBlank()) note("Starling sandbox is unavailable in this build.")
         else action("Request connection",ok=request.valid) { connect(request) }
         action("Log manually",false) { starlingManual() }
@@ -541,8 +544,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         note(when(bank) {
-            Bank.TRUELAYER -> "Choose Mock Bank in the TrueLayer sandbox. Use the public test username john and password doe. Approve account lists and balances, then return here. DayBook renews access through its server."
-            Bank.PLAID -> "Create a fictional Plaid sandbox account. DayBook’s server will retrieve the current sample balance. It keeps no balance history. The currency comes from Plaid."
+            Bank.TRUELAYER -> "Choose Mock Bank in the TrueLayer sandbox. Use the public test username john and password doe. Approve account lists and balances, then return here. Hardbound renews access through its server."
+            Bank.PLAID -> "Create a fictional Plaid sandbox account. Hardbound’s server will retrieve the current sample balance. It keeps no balance history. The currency comes from Plaid."
             Bank.SIMPLEFIN -> "Connect to SimpleFIN’s demo server for a sample USD checking balance. Only the balance is requested. Your profile stays on this phone."
             Bank.DEMO -> "Create an example GBP account here. Every entry is simulated."
             Bank.BUNQ -> "Ask bunq’s sandbox to create a fictional customer. It receives your connection details and a generated public key. Your profile stays on this phone."
@@ -550,7 +553,7 @@ class MainActivity : ComponentActivity() {
         })
         panel {
             Text("What gets saved",fontWeight=FontWeight.Bold)
-            note("DayBook encrypts the latest balance for each of 30 recorded days, plus the connection details, on this phone. Some bank responses include extra account details.")
+            note("Hardbound encrypts the latest balance for each of 30 recorded days, plus the connection details, on this phone. Some bank responses include extra account details.")
             note("This app makes no payments. You can pause checks or erase the log at any time.")
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text("Log daily",Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
@@ -580,7 +583,7 @@ class MainActivity : ComponentActivity() {
                 when {
                     p.denied -> note("Approval declined. Close this request and try again when ready.")
                     p.ready -> action("Finish connecting") { finishFlow(p) }
-                    else -> note("Approve in your browser within five minutes. If prompted, tap Open DayBook.")
+                    else -> note("Approve in your browser within five minutes. If prompted, tap Open Hardbound.")
                 }
                 TextButton({pending=null;message=""},enabled=!busy){Text(if(p.denied) "Close" else "Cancel connection")}
             }
@@ -598,12 +601,12 @@ class MainActivity : ComponentActivity() {
         for(s in d.summaries) {
             val last=s.rows.first()
             Column(Modifier.fillMaxWidth().background(ink,shape).padding(20.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                Text((if(s.bank==Bank.PLAID) PLAID_BANK else s.bank.title)+"  ·  "+when(s.bank) { Bank.SIMPLEFIN -> "ONLINE DEMO"; Bank.DEMO -> "SIMULATED"; else -> "SANDBOX" },color=lime,fontWeight=FontWeight.Bold)
+                Text((if(s.bank==Bank.PLAID) PLAID_BANK else s.bank.title)+"  ·  "+when(s.bank) { Bank.SIMPLEFIN -> "ONLINE DEMO"; Bank.DEMO -> "SIMULATED"; else -> "SANDBOX" },color=highlight,fontWeight=FontWeight.Bold)
                 Text((last.reading.currency ?: s.bank.currency)+" "+last.reading.amount(),fontSize=32.sp,color=Color.White,fontWeight=FontWeight.SemiBold)
                 Text(when(s.bank) { Bank.SIMPLEFIN -> "Sample checking balance"; Bank.BUNQ -> "Available balance"; Bank.TRUELAYER,Bank.PLAID -> "Current balance"; else -> "Cleared balance" },color=Color.White)
                 if(s.rows.size>1) Trend(s.rows)
                 Text(stamp.format(Instant.ofEpochMilli(last.time)),color=Color.White)
-                Text(if(s.active) "Daily logging on" else "Automatic logging paused",color=lime)
+                Text(if(s.active) "Daily logging on" else "Automatic logging paused",color=highlight)
                 if(s.lastIssue) Text("Last check failed. Showing the last saved balance.",color=Color.White)
                 action("View history",false) {bank=s.bank;go(Page.HISTORY)}
             }
@@ -631,14 +634,14 @@ class MainActivity : ComponentActivity() {
                 val height=if(range==0.0) .5f else ((row.reading.minor-low)/range).toFloat()
                 val point=Offset(size.width*index.toFloat()/days.toFloat(),size.height*(1f-height))
                 previous?.let {
-                    if(lastDay+1==index) drawLine(lime,it,point,2.5.dp.toPx(),StrokeCap.Round)
+                    if(lastDay+1==index) drawLine(highlight,it,point,2.5.dp.toPx(),StrokeCap.Round)
                 }
-                drawCircle(lime,if(index==days) 4.dp.toPx() else 2.5.dp.toPx(),point)
+                drawCircle(highlight,if(index==days) 4.dp.toPx() else 2.5.dp.toPx(),point)
                 previous=point
                 lastDay=index
             }
         }
-        Text(points.size.toString()+" readings across "+(days+1)+" days",color=Color(0xffDCEADA),fontSize=13.sp)
+        Text(points.size.toString()+" readings across "+(days+1)+" days",color=Color(0xffE4E4E4),fontSize=13.sp)
     }
 
     @Composable private fun ManualHistory(log:ManualLog) {
@@ -682,7 +685,7 @@ class MainActivity : ComponentActivity() {
         } else title(if(s.bank==Bank.PLAID) PLAID_BANK else s.bank.title)
         note(when(s.bank) {
             Bank.TRUELAYER -> "Mock Bank current balance from TrueLayer. Test funds only."
-            Bank.PLAID -> "Simulated current balance from Plaid via DayBook’s server."
+            Bank.PLAID -> "Simulated current balance from Plaid via Hardbound’s server."
             Bank.SIMPLEFIN -> "Sample checking balance from SimpleFIN over HTTPS. Values may repeat. No real funds or bank signature."
             Bank.DEMO -> "Simulated readings. No bank was contacted."
             Bank.STARLING -> "Sandbox readings received over HTTPS. No offline signature."
